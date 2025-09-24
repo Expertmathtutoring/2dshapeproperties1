@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>🔺 2D Shapes Properties Game</title>
+<style>
+body { margin:0; font-family:Arial,sans-serif; background:#f0f8ff; }
+#levelSelectBox {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  background:white; padding:20px; border-radius:10px;
+  font-size:20px; box-shadow:0 4px 6px rgba(0,0,0,0.3);
+  text-align:center; z-index:20;
+}
+#questionBox {
+  position:absolute; top:10px; left:50%; transform:translateX(-50%);
+  background:white; padding:15px 20px; border-radius:10px;
+  font-size:18px; box-shadow:0 4px 6px rgba(0,0,0,0.3);
+  z-index:10; display:flex; flex-direction:column; align-items:center; gap:10px;
+  width:80%; max-width:600px;
+}
+#choices {
+  display:grid; grid-template-columns:repeat(2, 160px); gap:10px; margin-top:5px;
+}
+.choiceBtn {
+  padding:8px 12px; font-size:16px; border:none; border-radius:8px;
+  background:#0077cc; color:white; cursor:pointer; transition:background .3s;
+}
+.choiceBtn:hover { background:#005fa3; }
+#answerInput {
+  font-size:18px; padding:6px; width:280px; text-align:center;
+  border:2px solid #333; border-radius:6px;
+}
+#submitBtn, #hintBtn { padding:6px 12px; font-size:16px; cursor:pointer; margin-top:5px; }
+#hintBtn { background:orange; color:white; border:none; border-radius:6px; }
+#correctPopup {
+  position:absolute; top:160px; left:50%; transform:translateX(-50%);
+  font-size:24px; font-weight:bold; color:green; opacity:0;
+  transition:opacity .5s ease; z-index:20;
+}
+#hintDisplay {
+  position:absolute; top:130px; left:50%; transform:translateX(-50%);
+  font-size:18px; font-weight:bold; color:orange; z-index:20;
+}
+#diagramBox {
+  position:absolute; bottom:20px; left:50%; transform:translateX(-50%);
+  background:white; border:2px solid #333; border-radius:10px;
+  padding:10px; width:260px; height:200px;
+  display:flex; align-items:center; justify-content:center;
+}
+#diagramBox svg { max-width:100%; max-height:100%; }
+#restartBtn, #homeBtn {
+  position:absolute; top:10px; font-size:16px; padding:5px 10px;
+  cursor:pointer; z-index:10;
+}
+#restartBtn { right:10px; }
+#homeBtn { left:10px; }
+</style>
+</head>
+<body>
+
+<div id="levelSelectBox">
+  <h2>Select Difficulty Level</h2>
+  <button onclick="startGame(1)">Level 1 (Easy)</button><br><br>
+  <button onclick="startGame(2)">Level 2 (Medium)</button><br><br>
+  <button onclick="startGame(3)">Level 3 (Hard)</button>
+</div>
+
+<div id="questionBox" style="display:none;">
+  <span id="question">Loading...</span>
+  <input id="answerInput" type="text" readonly placeholder="Drop or Click your answer here">
+  <div id="choices"></div>
+  <div>
+    <button id="submitBtn">Submit</button>
+    <button id="hintBtn">Hint</button>
+  </div>
+</div>
+
+<div id="diagramBox" style="display:none;">
+  <div id="diagram"></div>
+</div>
+
+<div id="hintDisplay"></div>
+<div id="correctPopup">✅ Correct!</div>
+<button id="restartBtn">Restart</button>
+<button id="homeBtn">Home</button>
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+<script>
+let difficultyLevel=1;
+const qBank = [
+  // Easy
+  {q:"How many sides does a triangle have?", a:"3", choices:["3","4","5"], hint:"Think of the simplest polygon.", diagram:"triangle"},
+  {q:"How many equal sides does a square have?", a:"4", choices:["2","3","4"], hint:"All sides are equal.", diagram:"square"},
+  {q:"How many sides does a pentagon have?", a:"5", choices:["4","5","6"], hint:"'Penta' means 5.", diagram:"pentagon"},
+  {q:"What shape has 0 sides?", a:"Circle", choices:["Circle","Triangle","Square"], hint:"It’s round!", diagram:"circle"},
+  {q:"How many vertices does a rectangle have?", a:"4", choices:["3","4","5"], hint:"Vertices = corners.", diagram:"rectangle"},
+  {q:"Which 2D shape has all points the same distance from the center?", a:"Circle", choices:["Circle","Square","Hexagon"], hint:"It’s perfectly round.", diagram:"circle"},
+
+  // Medium
+  {q:"How many diagonals does a rectangle have?", a:"2", choices:["1","2","4"], hint:"Opposite corners connect.", diagram:"rectangle"},
+  {q:"How many lines of symmetry does an equilateral triangle have?", a:"3", choices:["1","2","3"], hint:"All sides equal.", diagram:"triangle"},
+  {q:"A hexagon has how many sides?", a:"6", choices:["5","6","7"], hint:"Hex = 6.", diagram:"hexagon"},
+  {q:"What is a quadrilateral?", a:"4-sided shape", choices:["4-sided shape","3-sided shape","5-sided shape"], hint:"Quad = 4.", diagram:"trapezium"},
+  {q:"How many sides does an octagon have?", a:"8", choices:["7","8","9"], hint:"Stop sign shape.", diagram:"octagon"},
+  {q:"Which quadrilateral has exactly one pair of parallel sides?", a:"Trapezium", choices:["Square","Trapezium","Parallelogram"], hint:"Think trapeze!", diagram:"trapezium"},
+
+  // Hard
+  {q:"A parallelogram has opposite angles that are?", a:"Equal", choices:["Equal","90°","Different"], hint:"Opposite sides & angles match.", diagram:"parallelogram"},
+  {q:"How many diagonals does a pentagon have?", a:"5", choices:["5","6","10"], hint:"Use formula n(n-3)/2.", diagram:"pentagon"},
+  {q:"In a regular octagon, each interior angle is?", a:"135", choices:["120","135","150"], hint:"(n-2)*180 ÷ n.", diagram:"octagon"},
+  {q:"How many lines of symmetry does a rectangle (not square) have?", a:"2", choices:["2","4","0"], hint:"Vertical & horizontal.", diagram:"rectangle"},
+  {q:"The sum of angles in a hexagon is?", a:"720", choices:["540","720","900"], hint:"Use (n-2)*180.", diagram:"hexagon"},
+  {q:"What’s the sum of interior angles in a decagon?", a:"1440", choices:["1260","1440","1620"], hint:"Use (n-2)*180.", diagram:"octagon"}
+];
+
+let questions=[], currentQ=0;
+const questionEl=document.getElementById("question");
+const answerInput=document.getElementById("answerInput");
+const choicesDiv=document.getElementById("choices");
+const submitBtn=document.getElementById("submitBtn");
+const correctPopup=document.getElementById("correctPopup");
+const hintBtn=document.getElementById("hintBtn");
+const hintDisplay=document.getElementById("hintDisplay");
+const diagramBox=document.getElementById("diagramBox");
+const diagramDiv=document.getElementById("diagram");
+
+function svgShape(type){
+  switch(type){
+    case "triangle": return `<svg viewBox="0 0 100 100"><polygon points="50,10 90,90 10,90" fill="none" stroke="black" stroke-width="2"/><text x="30" y="98">Triangle</text></svg>`;
+    case "square": return `<svg viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" fill="none" stroke="black" stroke-width="2"/><text x="30" y="98">Square</text></svg>`;
+    case "rectangle": return `<svg viewBox="0 0 120 80"><rect x="10" y="10" width="100" height="60" fill="none" stroke="black" stroke-width="2"/><text x="25" y="78">Rectangle</text></svg>`;
+    case "circle": return `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="black" stroke-width="2"/><text x="35" y="95">Circle</text></svg>`;
+    case "pentagon": return `<svg viewBox="0 0 120 120"><polygon points="60,10 110,50 90,110 30,110 10,50" fill="none" stroke="black" stroke-width="2"/><text x="35" y="115">Pentagon</text></svg>`;
+    case "hexagon": return `<svg viewBox="0 0 120 120"><polygon points="60,10 110,35 110,85 60,110 10,85 10,35" fill="none" stroke="black" stroke-width="2"/><text x="35" y="115">Hexagon</text></svg>`;
+    case "octagon": return `<svg viewBox="0 0 120 120"><polygon points="45,10 75,10 110,45 110,75 75,110 45,110 10,75 10,45" fill="none" stroke="black" stroke-width="2"/><text x="35" y="115">Octagon</text></svg>`;
+    case "trapezium": return `<svg viewBox="0 0 120 100"><polygon points="30,20 90,20 110,80 10,80" fill="none" stroke="black" stroke-width="2"/><text x="30" y="95">Trapezium</text></svg>`;
+    case "parallelogram": return `<svg viewBox="0 0 120 100"><polygon points="20,20 100,20 80,80 0,80" fill="none" stroke="black" stroke-width="2"/><text x="15" y="95">Parallelogram</text></svg>`;
+  }
+}
+
+function generateQuestions(){
+  questions=[]; currentQ=0;
+  for(let i=0;i<10;i++) questions.push(qBank[Math.floor(Math.random()*qBank.length)]);
+  loadQuestion();
+}
+
+function loadQuestion(){
+  if(currentQ<questions.length){
+    const qObj=questions[currentQ];
+    questionEl.textContent=`Q${currentQ+1}: ${qObj.q}`;
+    answerInput.value=""; hintDisplay.textContent="";
+    choicesDiv.innerHTML="";
+    qObj.choices.forEach(ch=>{
+      let btn=document.createElement("button");
+      btn.textContent=ch; btn.className="choiceBtn";
+      btn.addEventListener("click",()=>{answerInput.value=ch;});
+      choicesDiv.appendChild(btn);
+    });
+    diagramDiv.innerHTML=svgShape(qObj.diagram);
+    diagramBox.style.display="flex";
+  } else {
+    confetti({particleCount:300, spread:150, origin:{y:0.6}});
+    setTimeout(()=>{alert("🎉 Level Complete! Choose a new level."); document.getElementById("levelSelectBox").style.display="block"; document.getElementById("questionBox").style.display="none"; diagramBox.style.display="none";},500);
+  }
+}
+
+function showCorrectPopup(){correctPopup.style.opacity="1"; setTimeout(()=>{correctPopup.style.opacity="0";},1000);}
+function applause(){new Audio("https://www.soundjay.com/human/applause-8.mp3").play();}
+
+function submitAnswer(){
+  const student=answerInput.value.trim();
+  const correct=questions[currentQ].a;
+  if(student.toLowerCase()===correct.toLowerCase()){
+    currentQ++; showCorrectPopup(); confetti({particleCount:100, spread:70, origin:{y:0.6}}); applause(); loadQuestion();
+  } else alert("❌ Try again!");
+}
+submitBtn.addEventListener("click",submitAnswer);
+document.addEventListener("keydown",(e)=>{if(e.key==="Enter") submitAnswer();});
+hintBtn.addEventListener("click",()=>{if(currentQ<questions.length) hintDisplay.textContent="Hint: "+questions[currentQ].hint;});
+document.getElementById("restartBtn").addEventListener("click",()=>{generateQuestions();});
+document.getElementById("homeBtn").addEventListener("click",()=>{document.getElementById("levelSelectBox").style.display="block"; document.getElementById("questionBox").style.display="none"; diagramBox.style.display="none";});
+function startGame(level){difficultyLevel=level; document.getElementById("levelSelectBox").style.display="none"; document.getElementById("questionBox").style.display="flex"; generateQuestions();}
+</script>
+</body>
+</html>
